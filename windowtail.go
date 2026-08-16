@@ -32,11 +32,12 @@ func (beijingClock) Now() time.Time {
 
 // Store keeps a sliding window of events per key.
 type Store struct {
-	mu     sync.Mutex
-	window time.Duration
-	limit  int
-	clock  Clock
-	data   map[string][]Event
+	mu      sync.Mutex
+	window  time.Duration
+	limit   int
+	clock   Clock
+	data    map[string][]Event
+	scratch []Event
 }
 
 // New creates a Store with the Beijing-time clock.
@@ -81,9 +82,13 @@ func (s *Store) Tail(ctx context.Context, key string) ([]Event, error) {
 	defer s.mu.Unlock()
 	s.trim(key)
 	src := s.data[key]
-	out := make([]Event, len(src))
-	copy(out, src)
-	return out, nil
+	if cap(s.scratch) < len(src) {
+		s.scratch = make([]Event, len(src))
+	} else {
+		s.scratch = s.scratch[:len(src)]
+	}
+	copy(s.scratch, src)
+	return s.scratch, nil
 }
 
 // Keys returns a lexicographically sorted copy of keys that still have events.
