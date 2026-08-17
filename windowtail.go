@@ -37,7 +37,6 @@ type Store struct {
 	limit  int
 	clock  Clock
 	data   map[string][]Event
-	bound  context.Context
 }
 
 // New creates a Store with the Beijing-time clock.
@@ -63,14 +62,11 @@ func NewWithClock(window time.Duration, limit int, clock Clock) (*Store, error) 
 
 // Append records ev under key, then trims by window and limit.
 func (s *Store) Append(ctx context.Context, key string, ev Event) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.bound == nil {
-		s.bound = ctx
-	}
-	if err := s.bound.Err(); err != nil {
+	if err := ctx.Err(); err != nil {
 		return err
 	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	s.data[key] = append(s.data[key], ev)
 	s.trim(key)
 	return nil
