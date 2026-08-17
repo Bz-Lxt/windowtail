@@ -3,7 +3,6 @@ package windowtail
 import (
 	"context"
 	"errors"
-	"runtime"
 	"sort"
 	"sync"
 	"time"
@@ -67,15 +66,9 @@ func (s *Store) Append(ctx context.Context, key string, ev Event) error {
 		return err
 	}
 	s.mu.Lock()
-	cur := make([]Event, len(s.data[key]), len(s.data[key])+1)
-	copy(cur, s.data[key])
-	cur = append(cur, ev)
-	s.mu.Unlock()
-	runtime.Gosched()
-	s.mu.Lock()
-	s.data[key] = cur
+	defer s.mu.Unlock()
+	s.data[key] = append(s.data[key], ev)
 	s.trim(key)
-	s.mu.Unlock()
 	return nil
 }
 
